@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #F8F7F3;
+    color: #181A18;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth running text marquee */
+@keyframes masjid-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-masjid-marquee {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  will-change: transform;
+  animation: masjid-marquee 26s linear infinite;
+}
+
+@media (hover: hover) {
+  .marquee-viewport:hover .animate-masjid-marquee {
+    animation-play-state: paused;
+  }
+}
+
+/* Clear blinking alert strictly when it is Adzan time */
+@keyframes adzan-text-blink {
+  0%, 46% {
+    opacity: 1;
+  }
+  50%, 92% {
+    opacity: 0.18;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes adzan-bar-glow {
+  0%, 100% {
+    background-color: #7C2D12;
+  }
+  50% {
+    background-color: #B45309;
+  }
+}
+
+.animate-adzan-blink {
+  animation: adzan-text-blink 0.9s ease-in-out infinite;
+}
+
+.animate-adzan-bar {
+  animation: adzan-bar-glow 1.1s ease-in-out infinite;
+}
+
+/* Custom subtle scrollbars for ledger tables and playlists */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D6D3C9;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B8B4A8;
+}

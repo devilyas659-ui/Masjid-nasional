@@ -1,0 +1,6 @@
+{
+  "name": "Masjid Digital Kota Surabaya",
+  "description": "Platform digital resmi masjid di Kota Surabaya dengan jadwal sholat akurat WIB, jadwal khusus Jumat terpisah, audio sholawat & murottal MP3, laporan kas infaq transparan, live kajian HD, notifikasi jamaah real-time, dan panel kontrol admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

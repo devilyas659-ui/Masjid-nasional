@@ -1,0 +1,310 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'devaindraa29@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidMasjidSettings(data) {
+      return data.keys().hasAll([
+        'name', 'address', 'district', 'city',
+        'bankName', 'bankAccountNumber', 'bankAccountHolder',
+        'offsetSubuh', 'offsetDzuhur', 'offsetAshar', 'offsetMaghrib', 'offsetIsya',
+        'updatedBy', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'address', 'district', 'city',
+        'bankName', 'bankAccountNumber', 'bankAccountHolder',
+        'secondaryBankName', 'secondaryBankAccountNumber',
+        'offsetSubuh', 'offsetDzuhur', 'offsetAshar', 'offsetMaghrib', 'offsetIsya',
+        'welcomeNote', 'updatedBy', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.address is string && data.address.size() >= 5 && data.address.size() <= 240
+      && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+      && data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 80
+      && data.bankAccountNumber is string && data.bankAccountNumber.size() >= 4 && data.bankAccountNumber.size() <= 40 && data.bankAccountNumber.matches('^[0-9\\- ]+$')
+      && data.bankAccountHolder is string && data.bankAccountHolder.size() >= 2 && data.bankAccountHolder.size() <= 120
+      && isOptionalString(data, 'secondaryBankName', 80)
+      && isOptionalString(data, 'secondaryBankAccountNumber', 40)
+      && isOptionalString(data, 'welcomeNote', 360)
+      && data.offsetSubuh is number && data.offsetSubuh >= -15 && data.offsetSubuh <= 15
+      && data.offsetDzuhur is number && data.offsetDzuhur >= -15 && data.offsetDzuhur <= 15
+      && data.offsetAshar is number && data.offsetAshar >= -15 && data.offsetAshar <= 15
+      && data.offsetMaghrib is number && data.offsetMaghrib >= -15 && data.offsetMaghrib <= 15
+      && data.offsetIsya is number && data.offsetIsya >= -15 && data.offsetIsya <= 15
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy == request.auth.uid
+      && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidJumatSchedule(data) {
+      return data.keys().hasAll([
+        'date', 'prayerTime', 'khatib', 'imam', 'muadzin', 'theme',
+        'isFeatured', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'date', 'prayerTime', 'khatib', 'imam', 'muadzin', 'bilal',
+        'theme', 'summary', 'hallInfo', 'isFeatured',
+        'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.prayerTime is string && data.prayerTime.size() == 5 && data.prayerTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+      && data.khatib is string && data.khatib.size() >= 2 && data.khatib.size() <= 120
+      && data.imam is string && data.imam.size() >= 2 && data.imam.size() <= 120
+      && data.muadzin is string && data.muadzin.size() >= 2 && data.muadzin.size() <= 120
+      && isOptionalString(data, 'bilal', 120)
+      && data.theme is string && data.theme.size() >= 3 && data.theme.size() <= 180
+      && isOptionalString(data, 'summary', 600)
+      && isOptionalString(data, 'hallInfo', 200)
+      && data.isFeatured is bool
+      && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAudioTrack(data) {
+      return data.keys().hasAll([
+        'title', 'artist', 'category', 'duration', 'audioUrl',
+        'orderIndex', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'artist', 'category', 'duration', 'audioUrl',
+        'description', 'orderIndex', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && data.artist is string && data.artist.size() >= 2 && data.artist.size() <= 120
+      && data.category is string && data.category in ['sholawat', 'murottal', 'adzan', 'doa']
+      && data.duration is string && data.duration.size() >= 3 && data.duration.size() <= 10
+      && data.audioUrl is string && data.audioUrl.size() <= 500
+      && isOptionalString(data, 'description', 300)
+      && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 9999
+      && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidFinanceTransaction(data) {
+      return data.keys().hasAll([
+        'date', 'type', 'category', 'title', 'amount', 'sourceLabel',
+        'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'date', 'type', 'category', 'title', 'amount', 'sourceLabel', 'notes',
+        'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.type is string && data.type in ['income', 'expense']
+      && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+      && data.amount is number && data.amount > 0 && data.amount <= 100000000000
+      && data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 120
+      && isOptionalString(data, 'notes', 400)
+      && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidKajianStream(data) {
+      return data.keys().hasAll([
+        'title', 'speaker', 'topic', 'scheduledAt', 'quality', 'streamUrl',
+        'isLive', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'speaker', 'topic', 'scheduledAt', 'quality', 'streamUrl',
+        'isLive', 'summary', 'authorId', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+      && data.speaker is string && data.speaker.size() >= 2 && data.speaker.size() <= 120
+      && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 80
+      && data.scheduledAt is string && data.scheduledAt.size() >= 5 && data.scheduledAt.size() <= 60
+      && data.quality is string && data.quality in ['1080p HD', '720p HD', 'Audio Only']
+      && data.streamUrl is string && data.streamUrl.size() <= 500
+      && data.isLive is bool
+      && isOptionalString(data, 'summary', 500)
+      && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+        'title', 'message', 'category', 'authorName', 'authorId', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'message', 'category', 'authorName', 'authorId', 'createdAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.message is string && data.message.size() >= 5 && data.message.size() <= 500
+      && data.category is string && data.category in ['penting', 'jumat', 'kajian', 'infaq', 'umum']
+      && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+      && data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['role', 'displayName', 'createdAt'])
+      && data.keys().hasOnly(['role', 'displayName', 'createdAt'])
+      && data.role == 'admin'
+      && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Mosque public settings (no PII)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow create: if isAdmin() && isValidId(settingId) && isValidMasjidSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidMasjidSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'address', 'district', 'city',
+          'bankName', 'bankAccountNumber', 'bankAccountHolder',
+          'secondaryBankName', 'secondaryBankAccountNumber',
+          'offsetSubuh', 'offsetDzuhur', 'offsetAshar', 'offsetMaghrib', 'offsetIsya',
+          'welcomeNote', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Dedicated Friday prayer schedules (public read, no PII)
+    match /jumat_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId);
+      allow list: if resource.data.isFeatured in [true, false];
+      allow create: if isAdmin() && isValidId(scheduleId)
+        && isValidJumatSchedule(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(scheduleId)
+        && isValidJumatSchedule(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'prayerTime', 'khatib', 'imam', 'muadzin', 'bilal',
+          'theme', 'summary', 'hallInfo', 'isFeatured', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(scheduleId);
+    }
+
+    // Audio library: Sholawat, Murottal, Adzan, Doa MP3 (public read)
+    match /audio_tracks/{trackId} {
+      allow get: if isValidId(trackId);
+      allow list: if resource.data.category in ['sholawat', 'murottal', 'adzan', 'doa'];
+      allow create: if isAdmin() && isValidId(trackId)
+        && isValidAudioTrack(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(trackId)
+        && isValidAudioTrack(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'artist', 'category', 'duration', 'audioUrl',
+          'description', 'orderIndex', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(trackId);
+    }
+
+    // Transparent public finance ledger (no donor PII)
+    match /finance_transactions/{txId} {
+      allow get: if isValidId(txId);
+      allow list: if resource.data.type in ['income', 'expense'];
+      allow create: if isAdmin() && isValidId(txId)
+        && isValidFinanceTransaction(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(txId)
+        && isValidFinanceTransaction(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'type', 'category', 'title', 'amount', 'sourceLabel', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    // HD live kajian streams & schedules (public read)
+    match /kajian_streams/{streamId} {
+      allow get: if isValidId(streamId);
+      allow list: if resource.data.quality in ['1080p HD', '720p HD', 'Audio Only'];
+      allow create: if isAdmin() && isValidId(streamId)
+        && isValidKajianStream(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(streamId)
+        && isValidKajianStream(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'speaker', 'topic', 'scheduledAt', 'quality', 'streamUrl',
+          'isLive', 'summary', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(streamId);
+    }
+
+    // Real-time announcements pushed to jamaah (public read)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if resource.data.category in ['penting', 'jumat', 'kajian', 'infaq', 'umum'];
+      allow create: if isAdmin() && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'message', 'category', 'authorName'
+        ]);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // Explicit admin allowlist (strictly admin-only)
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && (request.auth.uid == adminUid || isAdmin()) && isValidId(adminUid);
+      allow create: if isAdmin() && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+  }
+}
